@@ -1,0 +1,41 @@
+name: Build HashGram APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        
+      - name: Decode Secrets
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > TMessagesProj/config/release.keystore
+          echo "${{ secrets.GOOGLE_SERVICES_B64 }}" | base64 -d > TMessagesProj/google-services.json
+          
+      - name: Build APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease \
+            -PRELEASE_KEY_PASSWORD="${{ secrets.KEYSTORE_PASSWORD }}" \
+            -PRELEASE_KEY_ALIAS="${{ secrets.KEY_ALIAS }}" \
+            -PRELEASE_KEY_PASSWORD2="${{ secrets.KEY_PASSWORD }}" \
+            -PAPP_ID="${{ secrets.APP_ID }}" \
+            -PAPP_HASH="${{ secrets.APP_HASH }}"
+          
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HashGram-APK
+          path: TMessagesProj/build/outputs/apk/release/*.apk
